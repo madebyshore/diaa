@@ -27,6 +27,7 @@ app/
   styles/            core/, includes/, pages/, slices/ (SCSS modules)
 server/               always-scanned Nitro routes (sitemap.xml, robots.txt)
 server-preview/       preview-only Nitro routes/middleware, scanned only when NUXT_PUBLIC_PREVIEW_ENABLED=true
+scripts/              mirror-videos.mjs — post-generate Sanity video mirror, static build only (see docs/architecture.md)
 docs/                 architecture.md, animation.md, visual-editing.md
 ```
 
@@ -34,7 +35,7 @@ docs/                 architecture.md, animation.md, visual-editing.md
 
 ```bash
 pnpm --filter diaa dev          # Nuxt dev server
-pnpm --filter diaa build        # nuxt generate — static prod output → .output/public
+pnpm --filter diaa build        # nuxt generate + scripts/mirror-videos.mjs — static prod output → .output/public, Sanity videos re-encoded into /media/
 pnpm --filter diaa build:ssr    # nuxt build — SSR output, used by the preview deploy
 pnpm --filter diaa check-types  # nuxt typecheck
 pnpm --filter diaa lint

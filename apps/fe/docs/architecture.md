@@ -93,6 +93,7 @@ Both modes build from the same `apps/fe` codebase; the only difference is the `N
 | `server-preview/**` | Not scanned by Nitro at all (`nitro.scanDirs`) | Scanned — preview auth routes exist |
 | `plugins-preview/visual-editing.client.ts` | Not in the `plugins` array — never imported | Registered |
 | Content routes prerendered? | Yes — every Detail/Contact/Imprint path is baked to static HTML at build time | No — content routes render dynamically per request (see below) |
+| Video URLs | Mirrored: re-encoded copies served from `/media/` by Vercel (see below) | Live `cdn.sanity.io/files/...` URLs |
 
 ### Why content routes are never prerendered in a preview build
 
@@ -103,6 +104,25 @@ Nitro's prerenderer runs during `nuxt build` too, not only `nuxt generate` — t
 ### Route discovery for `nuxt generate`
 
 Nuxt's crawler only finds pages linked in the SSR'd DOM. The home page links every routable Detail via `<a href="/{slug}">`, so those get crawled naturally — but Contact/Imprint links only live in the footer, and relying on crawl discovery would silently drop a page the moment a link goes missing or is JS-gated. Instead, `prerender:routes` explicitly registers every path from `loadAllRoutePaths()` — the **same function** `loadRouteContent()`'s route-matching logic is built from (Detail paths are derived from `loadHomeContent()`'s already-deduped `gridItems`, not a separate listing query), so the crawled route list can never drift out of sync with what actually renders.
+
+### Post-generate video mirror (static build only)
+
+Project videos are Sanity file assets, uploaded as raw 2160×3840 H.264 at ~14 Mbps (about 138 MB across 12 files). Served from `cdn.sanity.io/files/...`, every view counted against the Sanity project's free-plan bandwidth quota. The static build therefore serves its own smaller copies from Vercel instead. `pnpm run build` is `nuxt generate && node scripts/mirror-videos.mjs`; the script:
+
+1. finds the generated site: `.output/public` locally, `.vercel/output/static` on Vercel (Nitro picks the `vercel-static` preset there and Vercel deploys that directory, not vercel.json's `outputDirectory`). Whichever has the newer `index.html` wins; a path argument overrides it.
+2. collects every `https://cdn.sanity.io/files/<project>/<dataset>/<hash>.mp4|webm|mov` URL in the `.html` and `.json` files. In HTML the URL appears twice: plain in `<video src>`, and with `\u002F` separators inside Nuxt's inline payload. Both forms are matched.
+3. downloads each unique video and re-encodes it with the `ffmpeg-static` binary: audio stripped, max 1440px wide, H.264 CRF 26, `+faststart`. The settings are named constants at the top of the script.
+4. writes `<public>/media/<hash>-v1.mp4` and rewrites every reference to `/media/<hash>-v1.mp4`, keeping each match's separator style so the inline payload still decodes to the same string as the `src` attribute. The home → detail bridge moves one live `<video>` element, so the two must agree.
+
+`-v1` is the encode-settings version. `/media/(.*)` is served with an immutable `Cache-Control` header (`vercel.json`), so **bump `ENCODE_VERSION` whenever the encode settings change**, or browsers keep the old file.
+
+Originals and encodes are cached in `node_modules/.cache/sanity-video-mirror/`; a cache hit skips both the download and the encode. That cache survives local builds; on Vercel it only helps when the build cache restores `node_modules`.
+
+Failure policy: if ffmpeg is missing or an encode fails, the original is published unchanged as `/media/<hash>.<ext>` (the Sanity hash is a content hash, so that name is still safe to cache) with a loud `[media] WARNING`. A failed download fails the build, because it would otherwise leave a reference to a file that doesn't exist. Image URLs (`cdn.sanity.io/images/...`) are never touched.
+
+`ffmpeg-static` downloads its binary in a postinstall script, which pnpm 10 blocks by default; it is listed under `onlyBuiltDependencies` in `pnpm-workspace.yaml`. The same file pins the `@types/node` of its transitive dependency `http-response-object` (which asks for Node 10 typings): left alone, that copy took pnpm's hidden hoist slot and broke `nuxt typecheck`.
+
+The SSR preview build (`build:ssr`) does not run the mirror. Editors upload new draft videos there, and a build-time copy would never see them, so preview keeps live Sanity URLs.
 
 ## Nitro's `scanDirs` merge behavior
 

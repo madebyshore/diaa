@@ -1,3 +1,17 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# pnpm 10 skips dependency install scripts unless the package is listed here.
+# ffmpeg-static downloads its platform ffmpeg binary in a postinstall; the
+# static build's video mirror (apps/fe/scripts/mirror-videos.mjs) needs it.
+onlyBuiltDependencies:
+  - ffmpeg-static
+
+# ffmpeg-static pulls in http-response-object, which depends on the ancient
+# @types/node@10. As the newest-installed copy it took pnpm's hidden hoist
+# slot (node_modules/.pnpm/node_modules/@types/node), so every dependency's
+# `/// <reference types="node" />` resolved to Node 10 typings and
+# `nuxt typecheck` failed. Pin it to the version the rest of the graph uses.
+overrides:
+  "http-response-object>@types/node": "25.5.0"

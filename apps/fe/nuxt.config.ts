@@ -293,6 +293,17 @@ export default defineNuxtConfig({
     scanDirs: previewEnabled
       ? [fileURLToPath(new URL("./server-preview", import.meta.url))]
       : [],
+    // Mirrored videos (scripts/mirror-videos.mjs) are content-hashed with an
+    // encode-settings version suffix, so they never change under one URL.
+    // vercel.json carries the same header, but on Vercel Nitro's
+    // `vercel-static` preset emits `.vercel/output/config.json`, and that
+    // Build Output config is what Vercel serves — so the header is declared
+    // here as well, where the preset translates it into config.json routes.
+    routeRules: {
+      "/media/**": {
+        headers: { "cache-control": "public, max-age=31536000, immutable" },
+      },
+    },
   },
 
   // Phase 6 structural-exclusion gate #2 — the visual-editing client plugin.
