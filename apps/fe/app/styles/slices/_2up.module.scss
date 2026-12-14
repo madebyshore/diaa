@@ -125,10 +125,12 @@
     grid-column: 1 / span 4;
   }
 
-  /* Phone (≤431, 6 cols): each image spans 2 — the pair sits adjacent on
-     the middle 4 with one-column margins. */
+  /* Phone (≤431, 6 cols): the pair fills the full grid width — 3 + 3, the
+     same placement as variant B and the vertical/open layouts. The original
+     inset 2 + 2 (cols 1/6 empty) left both images a third of the container
+     wide; B dropped it in 7a2a279 and A now follows. */
   @include breakpoint-below(xs) {
-    grid-column: 2 / span 2;
+    grid-column: 1 / span 3;
   }
 }
 .slice-2up--a .slice-2up__item:nth-child(1) .slice-2up__media {
@@ -146,7 +148,7 @@
   }
 
   @include breakpoint-below(xs) {
-    grid-column: 4 / span 2;
+    grid-column: 4 / span 3;
   }
 }
 .slice-2up--a .slice-2up__item:nth-child(2) .slice-2up__media {
